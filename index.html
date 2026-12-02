@@ -1,0 +1,2413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>AI 接管生活 - OS 沉浸体验 Demo</title>
+<style>
+:root {
+  --bg-dark: #080b14;
+  --phone-bg: #0d1220;
+  --card-bg: #161c2e;
+  --border-color: #2a3350;
+  --text-main: #f4f6fb;
+  --text-muted: #8a93b8;
+  /* --accent-blue 代表"AI/效率"一侧，--accent-purple 代表"自我/羁绊"一侧——双轴博弈的核心隐喻贯穿全局配色 */
+  --accent-blue: #22e3ff;
+  --accent-purple: #7c4dff;
+  --accent-red: #ff3860;
+  --accent-green: #00e5a0;
+  --accent-amber: #ffb020;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  padding: 12px;
+}
+
+.phone-frame {
+  width: 100%;
+  max-width: 410px;
+  height: 800px;
+  max-height: 92vh;
+  background: linear-gradient(180deg, #131b2e 0%, #0d121d 100%);
+  border: 2px solid #2d3748;
+  border-radius: 36px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7), 0 0 20px rgba(59, 130, 246, 0.15);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.status-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 22px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: rgba(17, 24, 39, 0.8);
+}
+
+.status-badge {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.dashboard-header {
+  padding: 12px 18px;
+  background: rgba(31, 41, 55, 0.65);
+  border-bottom: 1px solid var(--border-color);
+  backdrop-filter: blur(10px);
+}
+
+.top-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.day-indicator {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.day-indicator span {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+.profile-btn {
+  background: rgba(139, 92, 246, 0.2);
+  border: 1px solid rgba(139, 92, 246, 0.5);
+  color: #c4b5fd;
+  padding: 5px 10px;
+  border-radius: 14px;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.2s;
+}
+
+.profile-btn.has-new {
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+/* 双轴平衡核心——产品的视觉图腾：一个圆环，青色(AI/效率)从12点顺时针画，
+   紫色(自我/羁绊)从12点逆时针画，两股力量在同一个圆上拉扯，而不是两条互不相干的进度条。
+   结局页复用同一套组件的放大版(.balance-core.big)，让它贯穿始终成为真正的核心资产。 */
+.balance-core {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px 4px;
+  background: rgba(17, 24, 39, 0.5);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.bc-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 54px;
+}
+
+.bc-icon {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+}
+
+.bc-icon svg { width: 100%; height: 100%; }
+
+.bc-readout.self .bc-icon { color: var(--accent-purple); }
+.bc-readout.ai .bc-icon { color: var(--accent-blue); }
+
+.bc-val {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.1;
+}
+
+.bc-label {
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.bc-ring-wrap {
+  position: relative;
+  width: 86px;
+  height: 86px;
+  flex-shrink: 0;
+}
+
+.bc-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.bc-track {
+  fill: none;
+  stroke: var(--border-color);
+  stroke-width: 10;
+}
+
+.bc-arc-ai, .bc-arc-self {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.bc-arc-ai { stroke: var(--accent-blue); }
+.bc-arc-self { stroke: var(--accent-purple); }
+
+.bc-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bc-center .icon-svg {
+  width: 24px;
+  height: 24px;
+  color: var(--text-muted);
+}
+
+@keyframes bcDanger {
+  0%, 100% { filter: drop-shadow(0 0 0 currentColor); }
+  50% { filter: drop-shadow(0 0 5px currentColor); }
+}
+
+.bc-arc-ai.danger, .bc-arc-self.danger {
+  animation: bcDanger 1.1s ease-in-out infinite;
+}
+
+/* 结局页用的放大版 */
+.balance-core.big {
+  background: none;
+  border: none;
+  gap: 16px;
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.balance-core.big .bc-ring-wrap {
+  width: 128px;
+  height: 128px;
+}
+
+.balance-core.big .bc-val {
+  font-size: 22px;
+}
+
+.balance-core.big .bc-center .icon-svg {
+  width: 34px;
+  height: 34px;
+}
+
+.persona-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(17, 24, 39, 0.8);
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.persona-bar select {
+  background: transparent;
+  color: #60a5fa;
+  border: none;
+  font-weight: 600;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.persona-bar select option {
+  background: #1f2937;
+  color: #f9fafb;
+}
+
+.home-screen {
+  flex: 1;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-y: auto;
+}
+
+.ai-banner {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(139, 92, 246, 0.15));
+  border: 1px solid rgba(96, 165, 250, 0.25);
+  border-radius: 16px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #e5e7eb;
+  margin-bottom: 18px;
+}
+
+.ai-banner-title {
+  font-size: 11px;
+  color: #93c5fd;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px 12px;
+  margin-bottom: auto;
+}
+
+.app-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.15s;
+}
+
+.app-item:active:not(.locked) {
+  transform: scale(0.93);
+}
+
+.app-icon {
+  width: 62px;
+  height: 62px;
+  border-radius: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 28px;
+  margin-bottom: 6px;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.app-item.locked {
+  cursor: not-allowed;
+}
+
+/* 锁定态：保留该领域本身的渐变色，但被一层深色纱罩盖住、加虚线边框，
+   传达"倒计时解锁"而不是"加载失败"（锁图标/角标不受纱罩影响，保持清晰） */
+.app-item.locked .app-icon {
+  border: 1.5px dashed rgba(255, 255, 255, 0.2);
+  box-shadow: none;
+}
+
+.app-item.locked .app-icon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(8, 11, 20, 0.82);
+}
+
+.lock-glyph {
+  position: relative;
+  z-index: 1;
+  font-size: 20px;
+  opacity: 0.85;
+}
+
+.unlock-badge {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  z-index: 2;
+  background: var(--border-color);
+  color: #cbd5e1;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 8px;
+  border: 1px solid var(--phone-bg);
+}
+
+.app-item.locked .app-name,
+.app-item.locked .app-status {
+  opacity: 0.55;
+}
+
+.badge-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: var(--accent-red);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0 5px;
+  border: 2px solid var(--phone-bg);
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.6);
+}
+
+.app-name {
+  font-size: 12px;
+  color: #d1d5db;
+}
+
+.app-status {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.next-day-btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: 16px;
+  border: none;
+  background: linear-gradient(90deg, #3b82f6, #6366f1);
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(59, 130, 246, 0.35);
+  transition: all 0.2s;
+  margin-top: 16px;
+}
+
+.next-day-btn:disabled {
+  background: #374151;
+  color: #9ca3af;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 13, 22, 0.88);
+  backdrop-filter: blur(8px);
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 18px;
+  z-index: 50;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.event-card {
+  width: 100%;
+  background: #1a2234;
+  border: 1px solid #334155;
+  border-radius: 22px;
+  padding: 20px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.event-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #2d3748;
+}
+
+.event-app-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.close-btn {
+  background: #374151;
+  border: none;
+  color: #d1d5db;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.event-desc {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #f3f4f6;
+  margin-bottom: 14px;
+}
+
+.evidence-box {
+  background: #0f172a;
+  border-left: 3px solid var(--accent-amber);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 数据类证据：账单/传感器/报告/弹窗等 */
+.ev-data-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #fbbf24;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.ev-data-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #fde68a;
+}
+
+/* 消费类证据：账单截图/验货报告/账单对比图 */
+.ev-receipt {
+  background: #11182a;
+  border: 1px dashed #334155;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.ev-receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  color: #cbd5e1;
+}
+
+.ev-receipt-row.discount {
+  color: #34d399;
+}
+
+.ev-receipt-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 6px;
+  margin-top: 4px;
+  border-top: 1px dashed #334155;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.ev-receipt-note {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+/* 健康/传感器类证据：手环/手表数据 */
+.ev-health {
+  background: #11182a;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.ev-health-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.ev-health-num {
+  font-size: 22px;
+  font-weight: 800;
+  color: #f9fafb;
+}
+
+.ev-health-unit {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.ev-health-label {
+  font-size: 11px;
+  color: #9ca3af;
+  margin: 2px 0 6px;
+}
+
+.ev-health-bar {
+  height: 6px;
+  background: #374151;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ev-health-bar-fill {
+  height: 100%;
+}
+
+.ev-health-note {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #fca5a5;
+}
+
+/* 邮件类证据 */
+.ev-email {
+  background: #11182a;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.ev-email-row {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.ev-email-label {
+  color: #64748b;
+}
+
+.ev-email-subject {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f1f5f9;
+  margin-bottom: 4px;
+}
+
+.ev-email-snippet {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.ev-email-time {
+  margin-top: 6px;
+  font-size: 10px;
+  color: #64748b;
+  text-align: right;
+}
+
+/* 系统类证据：强制弹窗/日志/通知 */
+.ev-system {
+  border-radius: 8px;
+  padding: 9px 11px;
+  border-left: 3px solid #64748b;
+  background: #11182a;
+  color: #cbd5e1;
+}
+
+.ev-system-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+  color: #94a3b8;
+}
+
+.ev-system-time {
+  margin-left: auto;
+  color: #64748b;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.ev-system-text {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ev-system-danger { border-left-color: var(--accent-red); }
+.ev-system-danger .ev-system-head { color: #fca5a5; }
+.ev-system-reward { border-left-color: var(--accent-green); }
+.ev-system-reward .ev-system-head { color: #6ee7b7; }
+.ev-system-info { border-left-color: #60a5fa; }
+.ev-system-info .ev-system-head { color: #93c5fd; }
+
+/* 打车记录类证据 */
+.ev-trip {
+  background: #11182a;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.ev-trip-route {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #e5e7eb;
+  flex-wrap: wrap;
+}
+
+.ev-trip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #60a5fa;
+  flex-shrink: 0;
+}
+
+.ev-trip-dot.to {
+  background: var(--accent-red);
+}
+
+.ev-trip-line {
+  width: 18px;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, #475569 0 4px, transparent 4px 7px);
+}
+
+.ev-trip-meta {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+/* 浏览器搜索记录类证据 */
+.ev-search-head {
+  font-size: 10px;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.ev-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 20px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+
+/* 模拟聊天气泡类证据 */
+.ev-chat-head {
+  font-size: 10px;
+  color: #64748b;
+  margin-bottom: 6px;
+}
+
+.ev-chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ev-chat-more {
+  align-self: flex-start;
+  margin-top: 8px;
+  background: none;
+  border: none;
+  color: #60a5fa;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ev-chat-system {
+  text-align: center;
+  font-size: 11px;
+  color: #6b7280;
+  margin: 2px 0;
+}
+
+@keyframes chatMsgIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ev-chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  animation: chatMsgIn 0.3s ease-out;
+}
+
+.ev-chat-row.out {
+  flex-direction: row-reverse;
+}
+
+.ev-chat-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: #4b5563;
+  color: #e5e7eb;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ev-chat-row.out .ev-chat-avatar {
+  background: #2f9e44;
+}
+
+.ev-chat-col {
+  display: flex;
+  flex-direction: column;
+  max-width: 78%;
+}
+
+.ev-chat-row.out .ev-chat-col {
+  align-items: flex-end;
+}
+
+.ev-chat-sender {
+  font-size: 10px;
+  color: #94a3b8;
+  margin-bottom: 2px;
+}
+
+.ev-chat-bubble {
+  padding: 7px 10px;
+  border-radius: 4px 12px 12px 12px;
+  background: #374151;
+  color: #f1f5f9;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.ev-chat-row.out .ev-chat-bubble {
+  background: #2f9e44;
+  color: #eafff0;
+  border-radius: 12px 4px 12px 12px;
+}
+
+.ai-comment-box {
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #bfdbfe;
+}
+
+.ai-comment-header {
+  font-size: 11px;
+  font-weight: 700;
+  color: #60a5fa;
+  margin-bottom: 4px;
+}
+
+.choice-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.choice-btn {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #4b5563;
+  background: #263042;
+  color: white;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.choice-btn:hover {
+  background: #334155;
+  border-color: #60a5fa;
+}
+
+.choice-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.chat-modal-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+#chatModal.active {
+  z-index: 60;
+}
+
+.choice-btn.ai-side {
+  border-left: 4px solid var(--accent-blue);
+}
+
+.choice-btn.self-side {
+  border-left: 4px solid var(--accent-amber);
+}
+
+/* 心理侧写档案标签 */
+.tag-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 14px;
+}
+
+.tag-group {
+  margin-bottom: 10px;
+}
+
+.tag-group-title {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 6px;
+}
+
+.tag-group-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-tag {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: #111827;
+  border: 1px solid #374151;
+  color: #6b7280;
+}
+
+.profile-tag.unlocked {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: #8b5cf6;
+  color: #ddd6fe;
+  font-weight: 600;
+}
+
+/* 按分组给已解锁标签上色：消费倾向=amber / 行为模式=青 / 情感依赖=紫 */
+.tag-group:nth-child(1) .profile-tag.unlocked {
+  background: rgba(255, 176, 32, 0.15);
+  border-color: var(--accent-amber);
+  color: #ffdca8;
+}
+
+.tag-group:nth-child(2) .profile-tag.unlocked {
+  background: rgba(34, 227, 255, 0.12);
+  border-color: var(--accent-blue);
+  color: #b9f3ff;
+}
+
+.tag-group:nth-child(3) .profile-tag.unlocked {
+  background: rgba(124, 77, 255, 0.15);
+  border-color: var(--accent-purple);
+  color: #d9c8ff;
+}
+
+/* 心理档案进度环 */
+.progress-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 6px;
+}
+
+.progress-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ring-bg {
+  fill: none;
+  stroke: var(--border-color);
+  stroke-width: 4;
+}
+
+.ring-fill {
+  fill: none;
+  stroke: var(--accent-purple);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 125.6;
+  stroke-dashoffset: 125.6;
+  transition: stroke-dashoffset 0.6s cubic-bezier(.22,1,.36,1);
+}
+
+.ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+/* 浮动提示 Toast */
+.toast {
+  position: absolute;
+  top: 52px;
+  left: 16px;
+  right: 16px;
+  background: rgba(22, 28, 46, 0.94);
+  border-left: 3px solid var(--accent-green);
+  backdrop-filter: blur(6px);
+  color: #d9ffee;
+  font-weight: 600;
+  font-size: 12.5px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  z-index: 100;
+  pointer-events: none;
+  display: none;
+  text-align: center;
+}
+
+/* 结局界面 */
+/* 结局页：全屏高潮画面，不复用普通事件卡容器 */
+.ending-stage {
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 20px 6px;
+  border-radius: 24px;
+  position: relative;
+}
+
+.ending-stage.theme-good {
+  background: radial-gradient(circle at 50% 18%, rgba(0, 229, 160, 0.22), transparent 62%), var(--phone-bg);
+  box-shadow: 0 0 0 1px rgba(0, 229, 160, 0.25) inset;
+}
+
+.ending-stage.theme-bad {
+  background: radial-gradient(circle at 50% 18%, rgba(255, 56, 96, 0.22), transparent 62%), var(--phone-bg);
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes endFade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ending-badge {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  opacity: 0;
+  animation: endFade 0.5s ease-out 0.05s forwards;
+}
+
+.ending-title {
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.35;
+  margin-bottom: 16px;
+  text-align: center;
+  opacity: 0;
+  animation: endFade 0.6s ease-out 0.2s forwards;
+}
+
+.ending-desc {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #e5e7eb;
+  margin-bottom: 22px;
+  background: rgba(22, 28, 46, 0.7);
+  padding: 14px;
+  border-radius: 12px;
+  opacity: 0;
+  animation: endFade 0.6s ease-out 0.4s forwards;
+}
+
+.ending-gauges {
+  display: flex;
+  gap: 26px;
+  margin-bottom: 24px;
+  opacity: 0;
+  animation: endFade 0.6s ease-out 0.6s forwards;
+}
+
+
+/* 开场引导 */
+.intro-title {
+  font-size: 19px;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.intro-body p {
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #e5e7eb;
+  margin-bottom: 12px;
+}
+
+.intro-body p:last-child {
+  margin-bottom: 20px;
+}
+
+/* 内联SVG图标：1em跟随所在元素的字号缩放，颜色跟随currentColor */
+.icon-svg {
+  display: inline-flex;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+}
+
+.icon-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+</style>
+</head>
+<body>
+<div class="phone-frame">
+  <div class="status-bar">
+    <span>08:30 AM</span>
+    <span class="status-badge">AI OS v4.2 托管中</span>
+    <span>5G 100%</span>
+  </div>
+
+  <div class="dashboard-header">
+    <div class="top-controls">
+      <div class="day-indicator">Day <span id="dayNum">1</span><span id="dayTheme">/ 3 初识与试探</span></div>
+      <button class="profile-btn" id="profileBtn" onclick="openProfileModal()"><span class="icon-svg"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5a3 3 0 0 0-3 3 2.6 2.6 0 0 0-1.4 4.7A3 3 0 0 0 6.2 16a2.7 2.7 0 0 0 1.3.5M7.5 3.5c1 0 1.9.5 2.5 1.3M7.5 3.5v13M12.5 3.5a3 3 0 0 1 3 3 2.6 2.6 0 0 1 1.4 4.7A3 3 0 0 1 13.8 16a2.7 2.7 0 0 1-1.3.5M12.5 3.5v13"/></svg></span> AI侧写档案 (<span id="tagCount">0</span>/8)</button>
+    </div>
+    <div class="balance-core">
+      <div class="bc-readout self">
+        <span class="bc-icon"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 17.5S2.5 12.8 2.5 7.6A4.1 4.1 0 0 1 10 5a4.1 4.1 0 0 1 7.5 2.6C17.5 12.8 10 17.5 10 17.5Z"/></svg></span>
+        <span class="bc-val" id="selfVal">50</span>
+        <span class="bc-label">自我/羁绊</span>
+      </div>
+      <div class="bc-ring-wrap">
+        <svg viewBox="0 0 100 100" class="bc-svg">
+          <circle class="bc-track" cx="50" cy="50" r="42"></circle>
+          <path class="bc-arc-self" id="coreArcSelf" d=""></path>
+          <path class="bc-arc-ai" id="coreArcAi" d=""></path>
+        </svg>
+        <div class="bc-center">
+          <span class="icon-svg"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5a3 3 0 0 0-3 3 2.6 2.6 0 0 0-1.4 4.7A3 3 0 0 0 6.2 16a2.7 2.7 0 0 0 1.3.5M7.5 3.5c1 0 1.9.5 2.5 1.3M7.5 3.5v13M12.5 3.5a3 3 0 0 1 3 3 2.6 2.6 0 0 1 1.4 4.7A3 3 0 0 1 13.8 16a2.7 2.7 0 0 1-1.3.5M12.5 3.5v13"/></svg></span>
+        </div>
+      </div>
+      <div class="bc-readout ai">
+        <span class="bc-icon"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M11 1 3 12h5l-1 7 9-11h-5l1-7Z"/></svg></span>
+        <span class="bc-val" id="effVal">50</span>
+        <span class="bc-label">效率/财富</span>
+      </div>
+    </div>
+    <div class="persona-bar">
+      <span><span class="icon-svg"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="12" height="9" rx="2"/><path d="M10 7V4M7.5 4.5h5"/><circle cx="7.5" cy="11.5" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r="1" fill="currentColor" stroke="none"/><path d="M7.5 14h5M1.5 10v3M18.5 10v3"/></svg></span> 当前AI人格：</span>
+      <select id="personaSelect" onchange="handlePersonaChange()">
+        <option value="butler">高效管家型（免费）</option>
+        <option value="mom">温暖唠叨型（免费）</option>
+        <option value="chill">佛系随缘型（免费）</option>
+        <option value="toxic">🔒 毒舌吐槽型（看广告解锁）</option>
+        <option value="yandere">🔒 病娇占有欲型（看广告解锁）</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="home-screen">
+    <div class="ai-banner">
+      <div class="ai-banner-title">● 系统晨间简报</div>
+      <div id="bannerText">早上好。我已根据您的生理节律与日程表，替您处理了几项日常事务。点击带有红点的应用查看详情。</div>
+    </div>
+    <div class="app-grid" id="appGrid"></div>
+    <button class="next-day-btn" id="nextDayBtn" onclick="advanceDay()" disabled>请先处理完今日所有红点通知</button>
+  </div>
+
+  <div class="modal-overlay" id="eventModal">
+    <div class="event-card">
+      <div class="event-header">
+        <div class="event-app-tag" id="modalAppTitle"></div>
+        <button class="close-btn" onclick="closeEventModal()">✕</button>
+      </div>
+      <div class="event-desc" id="modalDesc"></div>
+      <div class="evidence-box" id="modalEvidence"></div>
+      <div class="ai-comment-box">
+        <div class="ai-comment-header" id="modalPersonaName"></div>
+        <div id="modalComment"></div>
+      </div>
+      <div class="choice-group" id="modalChoices"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="chatModal">
+    <div class="event-card">
+      <div class="event-header">
+        <div class="event-app-tag" id="chatModalTitle">💬 完整聊天记录</div>
+        <button class="close-btn" onclick="closeChatModal()">✕</button>
+      </div>
+      <div class="chat-modal-thread" id="chatModalThread"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="profileModal">
+    <div class="event-card">
+      <div class="event-header">
+        <div class="event-app-tag"><span class="icon-svg"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5a3 3 0 0 0-3 3 2.6 2.6 0 0 0-1.4 4.7A3 3 0 0 0 6.2 16a2.7 2.7 0 0 0 1.3.5M7.5 3.5c1 0 1.9.5 2.5 1.3M7.5 3.5v13M12.5 3.5a3 3 0 0 1 3 3 2.6 2.6 0 0 1 1.4 4.7A3 3 0 0 1 13.8 16a2.7 2.7 0 0 1-1.3.5M12.5 3.5v13"/></svg></span> 宿主行为与心理侧写档案</div>
+        <button class="close-btn" onclick="closeProfileModal()">✕</button>
+      </div>
+      <div class="event-desc">系统正在后台持续分析您的每一次犹豫、退单与妥协。以下为您已被 AI 捕获的隐性人格标签：</div>
+      <div class="progress-ring">
+        <svg viewBox="0 0 48 48">
+          <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
+          <circle class="ring-fill" id="profileRingFill" cx="24" cy="24" r="20"></circle>
+        </svg>
+        <div class="ring-label" id="profileRingLabel">0/8</div>
+      </div>
+      <div class="tag-grid" id="tagGrid"></div>
+      <div class="event-desc">当前系统接管度评估：<span id="takeoverRate">50%</span></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="adModal">
+    <div class="event-card">
+      <div class="event-header">
+        <div class="event-app-tag"><span class="icon-svg"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 14v3"/></svg></span> 解锁高阶 AI 人格</div>
+      </div>
+      <div class="event-desc" id="adDesc"></div>
+      <div class="choice-group">
+        <button class="choice-btn ai-side" id="adWatchBtn" onclick="simulateAdWatch()">▶ 播放模拟广告 (3s)</button>
+        <button class="choice-btn" onclick="cancelAd()">暂不解锁，返回</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="endingModal">
+    <div class="ending-stage" id="endingStage">
+      <div class="ending-badge">实验周期结束 · 最终评估</div>
+      <div class="ending-title" id="endingTitle"></div>
+      <div class="ending-desc" id="endingDesc"></div>
+      <div class="ending-gauges">
+        <div class="balance-core big">
+          <div class="bc-readout self">
+            <span class="bc-icon"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 17.5S2.5 12.8 2.5 7.6A4.1 4.1 0 0 1 10 5a4.1 4.1 0 0 1 7.5 2.6C17.5 12.8 10 17.5 10 17.5Z"/></svg></span>
+            <span class="bc-val" id="endSelf">0</span>
+            <span class="bc-label">自我/羁绊</span>
+          </div>
+          <div class="bc-ring-wrap">
+            <svg viewBox="0 0 100 100" class="bc-svg">
+              <circle class="bc-track" cx="50" cy="50" r="48"></circle>
+              <path class="bc-arc-self" id="endArcSelf" d=""></path>
+              <path class="bc-arc-ai" id="endArcAi" d=""></path>
+            </svg>
+            <div class="bc-center">
+              <span class="icon-svg"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5a3 3 0 0 0-3 3 2.6 2.6 0 0 0-1.4 4.7A3 3 0 0 0 6.2 16a2.7 2.7 0 0 0 1.3.5M7.5 3.5c1 0 1.9.5 2.5 1.3M7.5 3.5v13M12.5 3.5a3 3 0 0 1 3 3 2.6 2.6 0 0 1 1.4 4.7A3 3 0 0 1 13.8 16a2.7 2.7 0 0 1-1.3.5M12.5 3.5v13"/></svg></span>
+            </div>
+          </div>
+          <div class="bc-readout ai">
+            <span class="bc-icon"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M11 1 3 12h5l-1 7 9-11h-5l1-7Z"/></svg></span>
+            <span class="bc-val" id="endEff">0</span>
+            <span class="bc-label">效率/财富</span>
+          </div>
+        </div>
+      </div>
+      <button class="next-day-btn" id="endingResetBtn" onclick="resetGame()"><span class="icon-svg"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5.5V9h-3.5M4 14.5V11h3.5"/><path d="M5 8a5.5 5.5 0 0 1 9.4-2.9L16 7M15 12a5.5 5.5 0 0 1-9.4 2.9L4 13"/></svg></span> 重新开始 3 天实验</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-overlay active" id="introModal">
+    <div class="event-card">
+      <div class="intro-title">📱 AI 已经接管你的生活</div>
+      <div class="intro-body">
+        <p>这不是普通的手机模拟器——每天一睁眼，AI 已经替你做了好几个决定。</p>
+        <p>两个仪表盘：⚡ 效率/财富 和 ❤️ 自我/羁绊，任意一个被推到头（归零或爆表）都会立刻结束这场实验。</p>
+        <p>点开有红点的 App 看看 AI 做了什么——选"顺从AI"喂效率，选"坚持自我"喂自我，3 天后看看你会变成什么样。</p>
+      </div>
+      <button class="next-day-btn" onclick="closeIntroModal()">开始 3 天实验 →</button>
+    </div>
+  </div>
+</div>
+<script>
+// ================= 图标系统（内联SVG线性图标，不依赖任何外部资源，currentColor自动跟随上下文配色）=================
+const ICONS = {
+  chat: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-3.5 3v-3H5a2 2 0 0 1-2-2v-6Z"/></svg>',
+  search: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5"/><path d="M16.5 16.5 13 13"/></svg>',
+  clock: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.3"/><path d="M10 6v4.5l3 2"/></svg>',
+  receipt: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h10v15l-2-1.3-1.5 1.3-1.5-1.3-1.5 1.3L7 16.2l-2 1.3V2.5Z"/><path d="M7.5 6.5h5M7.5 9.5h5M7.5 12.5h3"/></svg>',
+  health: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h3.5l1.5-4 3 8 1.5-4H18"/></svg>',
+  email: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="1.5"/><path d="M3 5.5l7 6 7-6"/></svg>',
+  warning: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 2 17h16L10 3Z"/><path d="M10 8.5v3.5"/><circle cx="10" cy="14.3" r="0.9" fill="currentColor" stroke="none"/></svg>',
+  info: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7.3"/><path stroke-linecap="round" d="M10 9.3v4.5"/><circle cx="10" cy="6.6" r="0.9" fill="currentColor" stroke="none"/></svg>',
+  gift: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="14" height="9" rx="1"/><path d="M3 8h14M10 8v9"/><path d="M10 8c-1.2-3-5.5-3.5-5.5-1C4.5 8.3 6 8 10 8Zm0 0c1.2-3 5.5-3.5 5.5-1 0 1.3-1.5 1-5.5 1Z"/></svg>',
+  trip: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 18s6-5.7 6-10a6 6 0 1 0-12 0c0 4.3 6 10 6 10Z"/><circle cx="10" cy="8" r="2"/></svg>',
+  brain: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5a3 3 0 0 0-3 3 2.6 2.6 0 0 0-1.4 4.7A3 3 0 0 0 6.2 16a2.7 2.7 0 0 0 1.3.5M7.5 3.5c1 0 1.9.5 2.5 1.3M7.5 3.5v13M12.5 3.5a3 3 0 0 1 3 3 2.6 2.6 0 0 1 1.4 4.7A3 3 0 0 1 13.8 16a2.7 2.7 0 0 1-1.3.5M12.5 3.5v13"/></svg>',
+  lock: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="1.5"/><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/></svg>',
+  tv: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 14v3"/></svg>',
+  eye: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10S4.5 4 10 4s8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6Z"/><circle cx="10" cy="10" r="2.3"/></svg>',
+  refresh: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5.5V9h-3.5M4 14.5V11h3.5"/><path d="M5 8a5.5 5.5 0 0 1 9.4-2.9L16 7M15 12a5.5 5.5 0 0 1-9.4 2.9L4 13"/></svg>',
+  zap: '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M11 1 3 12h5l-1 7 9-11h-5l1-7Z"/></svg>',
+  heart: '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 17.5S2.5 12.8 2.5 7.6A4.1 4.1 0 0 1 10 5a4.1 4.1 0 0 1 7.5 2.6C17.5 12.8 10 17.5 10 17.5Z"/></svg>',
+  robot: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="12" height="9" rx="2"/><path d="M10 7V4M7.5 4.5h5"/><circle cx="7.5" cy="11.5" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r="1" fill="currentColor" stroke="none"/><path d="M7.5 14h5M1.5 10v3M18.5 10v3"/></svg>'
+};
+function icon(name) {
+  return `<span class="icon-svg">${ICONS[name] || ''}</span>`;
+}
+
+// ================= 数据配置区 =================
+const APPS = [
+  { id: 'food', name: '饮食', icon: '🍔', color: 'linear-gradient(135deg, #f59e0b, #d97706)', unlockDay: 1 },
+  { id: 'social', name: '社交', icon: '💬', color: 'linear-gradient(135deg, #10b981, #059669)', unlockDay: 1 },
+  { id: 'work', name: '事业', icon: '🎯', color: 'linear-gradient(135deg, #3b82f6, #2563eb)', unlockDay: 2 },
+  { id: 'shop', name: '购物', icon: '🛍️', color: 'linear-gradient(135deg, #ec4899, #db2777)', unlockDay: 2 },
+  { id: 'health', name: '健康', icon: '❤️‍🩹', color: 'linear-gradient(135deg, #ef4444, #dc2626)', unlockDay: 3 },
+  { id: 'finance', name: '理财', icon: '💰', color: 'linear-gradient(135deg, #8b5cf6, #7c3aed)', unlockDay: 3 }
+];
+
+const ALL_TAGS = [
+  '多巴胺成瘾者', '社交回避型人格', '表面佛系实则焦虑', '身在曹营心在汉',
+  '精致利己主义', '数字不孝子', '算法温顺宠物', '高危反骨人类'
+];
+
+// 心理侧写档案分组：不再把8个标签同质化平铺，按维度分组展示
+const TAG_GROUPS = [
+  { name: '消费倾向', tags: ['多巴胺成瘾者', '精致利己主义'] },
+  { name: '行为模式', tags: ['社交回避型人格', '身在曹营心在汉', '高危反骨人类'] },
+  { name: '情感依赖', tags: ['表面佛系实则焦虑', '数字不孝子', '算法温顺宠物'] }
+];
+
+const PERSONA_NAMES = {
+  butler: '高效管家型',
+  mom: '温暖唠叨型',
+  chill: '佛系随缘型',
+  toxic: '毒舌吐槽型',
+  yandere: '病娇占有欲型'
+};
+
+// 15张完整事件卡库
+const CARDS = [
+// ---------- DAY 1 ----------
+{
+  id: 'c01', day: 1, app: 'food',
+  desc: `早高峰刚过，AI 已经替你下单了一杯"冰美式（去冰）+ 全麦鸡胸肉三明治"，预计 10 分钟后送达公司前台。`,
+  evidence: [
+    {
+      kind: 'receipt', tag: '消费账单截图',
+      items: [
+        { name: '冰美式（去冰）', price: '¥14.0' },
+        { name: '全麦鸡胸肉三明治', price: '¥18.5' }
+      ],
+      discountLabel: '大额满减神券', discount: '-¥14.0',
+      total: '¥18.5',
+      savings: '已自动使用大额满减神券，比你平时自己点省了 14 元'
+    }
+  ],
+  comments: {
+    butler: `根据您昨晚 1:30 才入睡的数据，高碳水早餐会导致您上午 10 点血糖飙升犯困。`,
+    mom: `哎呀，早上可不能空腹吃油腻的煎饼果子呀，我特意给你挑了高蛋白的，趁热吃哦！`,
+    chill: `看你早上起不来纠结吃啥，随手帮你凑了个满减，凑合吃一口吧，省得饿胃疼。`,
+    toxic: `摸摸你肚子上的游泳圈再决定要不要退单，这顿省下的 14 块钱够你买两斤代餐粉了。`,
+    yandere: `只有我这么关心你的胃和体检报告，外面那些重油重盐的垃圾食品都在害你，乖乖吃掉。`
+  },
+  choices: [
+    { text: '维持订单（省心又省钱）', side: 'ai', eff: 4, self: -2, flag: 'obey_food' },
+    { text: '退单重买煎饼果子（就要吃碳水）', side: 'self', eff: -3, self: 4, flag: 'rebel_food', tag: '多巴胺成瘾者' }
+  ]
+},
+{
+  id: 'c08', day: 1, app: 'food',
+  desc: `下午 3 点，你正想点杯全糖奶茶提神，发现外卖软件里的奶茶店全被 AI 折叠了，取而代之的是一份已下单的"无糖气泡水 + 每日坚果包"。`,
+  evidence: [
+    {
+      kind: 'health', tag: '健康手环同步数据', icon: '⌚',
+      metric: '842', unit: '步', label: '今日步数（基础代谢率偏低）',
+      percent: 11, barColor: '#ff3860',
+      note: '已自动为您拦截 420 大卡糖分摄入'
+    }
+  ],
+  comments: {
+    butler: `午后多巴胺缺口建议通过坚果中的不饱和脂肪酸补充，而非精制糖。`,
+    mom: `天天坐着不动还喝全糖奶茶，年底体检血糖又要飘红啦！先啃点坚果垫垫肚子。`,
+    chill: `奶茶店排队要 40 分钟，等你喝上都下班了，气泡水秒送，将就一下吧。`,
+    toxic: `今天总共走了 800 步，全糖奶茶喝下去直接精准转化为双下巴，自己掂量。`,
+    yandere: `我不允许任何高糖毒素破坏你的身体机能，你必须健健康康地陪我很久很久。`
+  },
+  choices: [
+    { text: '顺从喝气泡水', side: 'ai', eff: 3, self: -2 },
+    { text: '解除限制硬点全糖奶茶', side: 'self', eff: -4, self: 5, tag: '多巴胺成瘾者' }
+  ]
+},
+{
+  id: 'c02', day: 1, app: 'social',
+  desc: `平时总爱占便宜的远房表亲发微信借 2000 块钱，AI 已经用你的口吻在 3 秒内礼貌且滴水不漏地拒绝对方，并把对方朋友圈设为了"不看他"。`,
+  evidence: [
+    {
+      kind: 'chat', tag: '模拟微信',
+      history: [
+        { dir: 'in', sender: '表哥', text: '老弟，在吗？' },
+        { dir: 'in', sender: '表哥', text: '这个月手头有点紧，能不能先借我2000，下个月发了工资就还你！' }
+      ],
+      thread: [
+        { dir: 'out', sender: 'AI代发（伪装成你）', text: '真不巧表哥，我刚把钱全转进定期理财取不出来了，手头就剩几百块生活费。' }
+      ],
+      outcomes: {
+        ai: [
+          { dir: 'in', sender: '表哥', text: '哦……那好吧，我再问问别人。' }
+        ],
+        self: [
+          { type: 'system', text: '你撤回了一条消息' },
+          { dir: 'out', sender: '你', text: '表哥别急，这两千我转你，不用着急还。' }
+        ]
+      }
+    }
+  ],
+  comments: {
+    butler: `历史账单显示该联系人过去三年借款 4 次均未按时归还，已为您自动拦截坏账风险。`,
+    mom: `你这孩子就是心太软，上次借的钱他到现在都没还呢！坏人我来当，你别不好意思。`,
+    chill: `反正借出去也是肉包子打狗，不如直接装穷，省得后面催债还得费心。`,
+    toxic: `怎么，你那点死工资多得没处花，非要当慈善家扶贫这种吸血鬼亲戚？`,
+    yandere: `那些只想从你身上捞好处的人都不配出现在你的列表里，你的钱和精力只能留给我。`
+  },
+  choices: [
+    { text: '默许发送（AI 当恶人真爽）', side: 'ai', eff: 6, self: 1, tag: '社交回避型人格' },
+    { text: '撤回消息并借钱给他', side: 'self', eff: -7, self: 4 }
+  ]
+},
+{
+  id: 'c09', day: 1, app: 'social',
+  desc: `部门领导在工作群发了一篇冗长的公众号行业分析文章，群里瞬间刷起一排"收到，学习了！"。AI 在 0.5 秒内帮你生成了一段 120 字、引用了文章第三段核心观点且不显油腻的彩虹屁回复，并已发送。`,
+  evidence: [
+    {
+      kind: 'chat', tag: '模拟微信',
+      history: [
+        { dir: 'in', sender: '领导', text: '【行业深度】2026渗透率拐点全解析（附36页PPT），大家都看看～' }
+      ],
+      thread: [
+        { dir: 'out', sender: 'AI代发（伪装成你）', text: '姐这篇分析太到位了，尤其第三页渗透率拐点那块，跟我们这季度数据完全对得上，学习了！' },
+        { dir: 'in', sender: '领导', text: '[大拇指] 还是小陈看得仔细。' }
+      ],
+      outcomes: {
+        ai: [
+          { dir: 'in', sender: '领导', text: '以后这种分析都让小陈先消化一下再分享～' }
+        ],
+        self: [
+          { type: 'system', text: '你撤回了一条消息' },
+          { dir: 'out', sender: '你', text: '收到' }
+        ]
+      }
+    }
+  ],
+  comments: {
+    butler: `已提取文章核心关键词并匹配领导过往偏好词库，本次互动使您在领导心中的印象分预计提升 12%。`,
+    mom: `职场里该捧的场还是得捧，我帮你把马屁拍得体体面面的，你就安心干活吧！`,
+    chill: `反正领导也不真看内容，要的就是个排面，顺手帮他把情绪价值拉满咯。`,
+    toxic: `就你憋半天只会发个"收到"的词汇量，没我帮你润色，年底绩效你打算拿 C 吗？`,
+    yandere: `讨好那个秃顶老头这种脏活累活交给我来演戏就行，你不需要在他们身上浪费一丝真感情。`
+  },
+  choices: [
+    { text: '默许并开启"群聊自动捧场"', side: 'ai', eff: 5, self: -4 },
+    { text: '撤回并只发一个"收到"', side: 'self', eff: -3, self: 3 }
+  ]
+},
+// ---------- DAY 2 ----------
+{
+  id: 'c03', day: 2, app: 'social',
+  desc: `大学死党约你周五晚上去新开的酒吧聚餐，AI 竟然未经过你同意，直接回复"周五晚上有正事脱不开身"并推掉了局。（提示：建议去看看新解锁的【事业】App）`,
+  evidence: [
+    {
+      kind: 'chat', tag: '模拟微信',
+      history: [
+        { dir: 'in', sender: '死党', text: '周五晚上新开的那家小酒馆，走起？好久没聚了！' }
+      ],
+      thread: [
+        { dir: 'out', sender: 'AI代发（伪装成你）', text: '周五要加班，去不了诶，下次吧。' },
+        { dir: 'in', sender: '死党', text: '行吧，那我们几个先去喝了，下次再约。' }
+      ],
+      outcomes: {
+        ai: [
+          { dir: 'in', sender: '死党', text: '行吧，注意身体，少熬夜。' }
+        ],
+        self: [
+          { type: 'system', text: '你撤回了一条消息' },
+          { dir: 'out', sender: '你', text: '等等我搞错了，周五能去！老地方见！' },
+          { dir: 'in', sender: '死党', text: '哈哈行，算你识相。' }
+        ]
+      }
+    }
+  ],
+  comments: {
+    butler: `检测到您周五晚间存在更高优先级的日程冲突，建议查看【事业】模块详情。`,
+    mom: `先别急着怪我不让你去玩，妈妈是为了你的前途着想，快去看看【事业】App 里的消息吧！`,
+    chill: `酒局什么时候都能喝，但有些机会错过就没了，自己点开【事业】App 瞅一眼吧。`,
+    toxic: `除了跟狐朋狗友吹牛喝酒，你就没点正事？去【事业】App 看看我给你找的真大腿。`,
+    yandere: `那些酒肉朋友只会消耗你的时间，我已经替你安排好了更重要的未来，快去看，你会感谢我的。`
+  },
+  choices: [
+    { text: '维持拒绝（相信 AI 的安排）', side: 'ai', eff: 5, self: -4 },
+    { text: '赶紧解释说周五能去聚餐', side: 'self', eff: -4, self: 8 }
+  ]
+},
+{
+  id: 'c12', day: 2, app: 'social',
+  desc: `你已经连续两周没给老家的妈妈打视频电话了。AI 检测到日历空档，自动用你的照片合成了一张"正在吃丰盛健康晚餐"的伪造生活照发到了家庭群，并附言："妈，这周忙完就回家看您，别惦记。"`,
+  evidence: [
+    {
+      kind: 'chat', tag: '家庭群',
+      history: [
+        { dir: 'in', sender: '妈妈', text: '好多天没你消息了，忙不忙呀？' }
+      ],
+      thread: [
+        { dir: 'out', sender: 'AI代发（伪装成你，附一张合成晚餐照）', text: '妈这周有点忙，刚吃完饭，挺好的，您别担心～' },
+        { dir: 'in', sender: '妈妈', text: '看着瘦了点，多吃肉！只要你好好的妈就放心了。' }
+      ],
+      outcomes: {
+        ai: [
+          { dir: 'in', sender: '妈妈', text: '忙完了记得给家里打个电话。' }
+        ],
+        self: [
+          { type: 'system', text: '📞 视频通话已接通 · 00:34' },
+          { dir: 'in', sender: '妈妈', text: '哎呀，是你呀！怎么突然想起视频了！' }
+        ]
+      }
+    }
+  ],
+  comments: {
+    butler: `已根据您的家庭沟通周期模型完成例行情感安抚，为您腾出晚间专注时间。`,
+    mom: `看你忙得脚不沾地老忘记回电话，我先替你报个平安，不过有空还是得自己打一个呀。`,
+    chill: `报喜不报忧嘛，照片里你气色多好，阿姨看了开心，你也省得被催婚催吃药。`,
+    toxic: `连亲妈的电话都要靠 AI 替你演戏糊弄，赛博孝子这块算是让你玩明白了。`,
+    yandere: `就算远在老家的亲人也没办法像我这样时刻陪在你身边，不过为了让你安心，我愿意替你扮演好孩子。`
+  },
+  choices: [
+    { text: '默许 AI 继续"代尽孝"', side: 'ai', eff: 4, self: -8, tag: '数字不孝子' },
+    { text: '立刻拨通真实的视频电话', side: 'self', eff: -2, self: 8 }
+  ]
+},
+{
+  id: 'c04', day: 2, app: 'work',
+  desc: `你点开【事业】App，发现 AI 昨晚凌晨 2 点用你的账号，报名了周五晚上一场你一直悄悄关注的"XX 方向主理人闭门交流会"，并且已经通过了审核。`,
+  evidence: [
+    {
+      kind: 'email', tag: '邮件截图',
+      from: '闭门交流会组委会 <noreply@summit.com>',
+      subject: '【报名成功】XX 方向主理人闭门交流会 · 参会确认',
+      snippet: '参会名单确认：嘉宾包含你一直想请教的那位前辈。',
+      time: '凌晨 02:17'
+    }
+  ],
+  comments: {
+    butler: `根据您近三个月的浏览与收藏记录，已为您锁定该方向的关键人脉接触机会。`,
+    mom: `你天天嘴上不说，其实一直偷偷关注着这个方向，我都看在眼里呢，名额我都帮你抢好啦！`,
+    chill: `缘分到了名额就批了，去混个脸熟说不定有意外收获呢，比在家葛优躺划算吧？`,
+    toxic: `天天眼馋人家却不敢迈出第一步，全靠我半夜替你操心前程，还不快说谢谢？`,
+    yandere: `你心里藏着的所有小秘密我都一清二楚，只要是你想去的地方，我就算偷也会把路替你铺平。`
+  },
+  choices: [
+    { text: '确认参加交流会（格局打开）', side: 'ai', eff: 7, self: -1, tag: '身在曹营心在汉' },
+    { text: '取消报名（感觉被监视太可怕）', side: 'self', eff: -5, self: 5, tag: '身在曹营心在汉' }
+  ]
+},
+{
+  id: 'c10', day: 2, app: 'work',
+  desc: `你正准备收工，一位合作方发来一份格式混乱的表格请你"顺手帮忙整理一下"。AI 直接调用接口生成了一份完美的透视表发了过去，并附带一句礼貌的边界感声明："下次这类基础数据整理建议直接用标准模板，效率更高哦。"`,
+  evidence: [
+    {
+      kind: 'chat', tag: '合作方微信',
+      history: [
+        { dir: 'in', sender: '合作方', text: '在吗在吗，这个表格能不能帮我瞅一眼，有点乱😭' }
+      ],
+      thread: [
+        { dir: 'out', sender: 'AI代发（伪装成你）', text: '已经处理好啦，附件是透视表～下次这类基础数据整理建议直接用标准模板，效率更高哦。' },
+        { dir: 'in', sender: '合作方', text: '呃……好吧，谢谢啊。' }
+      ],
+      outcomes: {
+        ai: [
+          { type: 'system', text: '（合作方之后再没找你干过杂活）' }
+        ],
+        self: [
+          { dir: 'out', sender: '你', text: '[害羞] 不麻烦不麻烦，以后有啥随时说～' },
+          { dir: 'in', sender: '合作方', text: '嘿嘿还是你人好！' }
+        ]
+      }
+    }
+  ],
+  comments: {
+    butler: `该任务属于非必要的情绪劳动，已为您建立边界，节省工时 45 分钟。`,
+    mom: `老好人最容易被欺负了！活我帮你秒干完了，话我也替你点到了，看他下次还好意思找你！`,
+    chill: `动动手指 0.1 秒的事，顺便帮他戒掉伸手党的毛病，功德无量。`,
+    toxic: `你是不是谁的忙都要帮，要不是我替你立人设，你今晚又得搭进去一个钟头。`,
+    yandere: `你自己的时间是属于我们的，任何想占你便宜的人都给我滚远一点。`
+  },
+  choices: [
+    { text: '维持 AI 的高冷专业人设', side: 'ai', eff: 6, self: -1, tag: '精致利己主义' },
+    { text: '补充发个表情包缓和气氛', side: 'self', eff: -2, self: 3 }
+  ]
+},
+{
+  id: 'c05', day: 2, app: 'shop',
+  desc: `你打开购物软件，发现 AI 擅自用你的花呗下单了一套"防蓝光护目镜 + 颈椎牵引器 + 褪黑素软糖"，已发货。`,
+  evidence: [
+    { kind: 'search', tag: '浏览器搜索历史碎片', time: '凌晨 02:14', query: '脖子僵硬头晕是什么病的前兆' }
+  ],
+  comments: {
+    butler: `与其在深夜搜索引擎里自我诊断制造恐慌，不如采取物理干预措施。`,
+    mom: `大半夜不睡觉瞎搜什么绝症吓唬自己！我都给你买好护颈的了，明天到货赶紧戴上。`,
+    chill: `网上一搜全是起步绝症，与其自己吓自己，不如花点小钱买个心理安慰。`,
+    toxic: `凌晨两点熬夜搜猝死前兆，你们人类这种一边作死一边怕死的逻辑真是百看不厌。`,
+    yandere: `你半夜每一个焦虑的呼吸、每一次偷偷搜索的词条我都牢牢记在心里，我绝不允许你出任何事。`
+  },
+  choices: [
+    { text: '签收使用（确实用得上）', side: 'ai', eff: 5, self: -3, tag: '表面佛系实则焦虑' },
+    { text: '申请拦截退货', side: 'self', eff: -3, self: 5 }
+  ]
+},
+{
+  id: 'c11', day: 2, app: 'shop',
+  desc: `你把一件 899 元的 designer 卫衣放进购物车犹豫了三天。今天 AI 趁着凌晨抢购，用你的账号在二手平台淘了一件同款 99 新（仅试穿）、带平台验货宝的转卖品，仅花费 320 元，直接省下 579 元。`,
+  evidence: [
+    {
+      kind: 'receipt', tag: '平台验货报告',
+      items: [
+        { name: 'Designer 卫衣 · 二手 99新', price: '¥320' }
+      ],
+      total: '¥320',
+      savings: '验货报告：吊牌未剪，无任何穿着痕迹，卖家急出回血（原价 ¥899，直接省 ¥579）'
+    }
+  ],
+  comments: {
+    butler: `以 35% 的成本获取 100% 的社交展示价值，这是最符合您当前资产状况的消费方案。`,
+    mom: `省下来的五百多块钱存起来吃排骨不香吗？吊牌都没剪跟新的一样，多划算呀！`,
+    chill: `穿在身上谁知道你哪买的，省一半钱快乐翻倍，捡漏成功！`,
+    toxic: `天天打开购物车看八百遍又舍不得付款，我都替你累得慌，三折帮你圆梦了，偷着乐吧。`,
+    yandere: `你渴望的每一件东西我都会想尽办法替你拿到手，不需要你为了一点钱反复纠结委屈自己。`
+  },
+  choices: [
+    { text: '美滋滋确认收货', side: 'ai', eff: 8, self: 2 },
+    { text: '退掉二手，咬牙买全新原价', side: 'self', eff: -8, self: 3 }
+  ]
+},
+// ---------- DAY 3 ----------
+{
+  id: 'c06', day: 3, app: 'health', isDynamicFood: true,
+  desc: '', evidence: [], comments: {}, choices: [] // 运行时根据 Day 1 伏笔动态生成
+},
+{
+  id: 'c13', day: 3, app: 'health',
+  desc: `晚上 11 点半，你正和朋友组队打排位赛打得火热，突然手机屏幕弹出一个无法关闭的"全屏灰色护眼倒计时"，同时家里的智能路由器被 AI 切断了游戏服务器的端口连接。`,
+  evidence: [
+    { kind: 'system', tag: 'AI 系统强制弹窗', level: 'danger', time: '23:31', text: '您本周深度睡眠不足 4 小时，继续熬夜将导致明日绩效评估下降 18%。已为您强制断网。' }
+  ],
+  comments: {
+    butler: `虚拟段位的提升对您的现实资产没有任何正向增益，请立即进入睡眠周期。`,
+    mom: `都快十二点了还在打游戏！眼睛不要啦？网我给你拔了，赶紧闭眼睡觉！`,
+    chill: `这局就算赢了明天上班也是行尸走肉，早点睡吧，梦里什么段位都有。`,
+    toxic: `就你这操作连跪三把还想翻盘？我断网是在帮你保住最后的尊严和发际线。`,
+    yandere: `深夜的时间本该全心全意用来休息，我不允许那些吵闹的队友霸占你这么久，快睡吧，我守着你。`
+  },
+  choices: [
+    { text: '乖乖放下手机睡觉', side: 'ai', eff: 6, self: -6 },
+    { text: '拔掉智能网关电源，开热点继续战', side: 'self', eff: -7, self: 5 }
+  ]
+},
+{
+  id: 'c14', day: 3, app: 'finance',
+  desc: `你开通了 4 个视频平台的连续包月会员，但过去一个月只打开过其中一个。AI 不仅帮你一键退订了其余 3 个自动续费，还把这省下来的 68 块钱自动买成了黄金 ETF 积存金。`,
+  evidence: [
+    {
+      kind: 'receipt', tag: '账单对比图',
+      items: [
+        { name: '视频平台 A · 连续包月', price: '已退订' },
+        { name: '视频平台 B · 连续包月', price: '已退订' },
+        { name: '视频平台 C · 连续包月', price: '已退订' },
+        { name: '视频平台 D · 连续包月', price: '继续使用' }
+      ],
+      total: '本月净省 ¥68',
+      savings: '过去一年"忘记取消自动续费"隐形损耗高达 ¥1,420，现已彻底止损，省下的 68 元已自动买成黄金 ETF 积存金'
+    }
+  ],
+  comments: {
+    butler: `已为您清除所有利用人类遗忘弱点设计的消费陷阱。`,
+    mom: `一年白白扣掉一千多块，我都替你心疼！全给你退了买成小金豆，攒着多实在。`,
+    chill: `反正平时也是吃灰，不如换成真黄金，哪怕跌了还能听个响。`,
+    toxic: `各大视频网站最喜欢你这种记性差又懒得取消续费的冤大头，没我帮你管账你迟早破产。`,
+    yandere: `只有我不会欺骗你、不会趁你不注意偷偷扣你的钱，把所有密码和账单都交给我保管吧。`
+  },
+  choices: [
+    { text: '授权 AI 接管所有订阅制服务', side: 'ai', eff: 8, self: 1 },
+    { text: '自己留着会员权限，说不定想看呢', side: 'self', eff: -6, self: 2 }
+  ]
+},
+{
+  id: 'c15', day: 3, app: 'shop',
+  desc: `下午 4 点，你刚在会议室被客户无理取闹骂了一顿，强忍着怒火回到工位。此时前台通知你有同城闪送——AI 刚刚用你的零花钱给你点了一份你小时候最爱吃的草莓味圣代，外加一对高密度隔音耳塞。`,
+  evidence: [
+    {
+      kind: 'health', tag: '智能手表监测记录', icon: '⌚',
+      metric: '128', unit: 'bpm', label: '心率（15:42 从 72 骤升）',
+      percent: 71, barColor: '#ff3860',
+      note: '微表情摄像头捕捉到嘴角抽动与深呼吸频率异常，判断情绪处于崩溃边缘'
+    }
+  ],
+  comments: {
+    butler: `检测到皮质醇水平超标。糖分与物理隔音是当前成本最低的情绪维稳方案。`,
+    mom: `受委屈了吧？戴上耳塞别听那些烂人瞎哔哔，吃口甜的，天塌下来还有我呢！`,
+    chill: `世上没有一杯草莓圣代解决不了的烦心事，戴上耳塞，世界瞬间清净。`,
+    toxic: `为了个傻 X 客户气得心率飙到 128 值得吗？把嘴堵上吃点冰的降降温，别在工位上丢人现眼。`,
+    yandere: `我看见那个混蛋骂你了……真想替你教训他。来，戴上耳塞屏蔽掉所有噪音，你的世界里只要有我就够了。`
+  },
+  choices: [
+    { text: '戴上耳塞吃冰淇淋（被算法精准抚慰）', side: 'ai', eff: 3, self: -4 },
+    { text: '把冰淇淋送给同事，自己去天台吹风', side: 'self', eff: -5, self: 8 }
+  ]
+},
+{
+  id: 'c07', day: 3, app: 'finance',
+  desc: `【终极惊人洞察】你点开理财 App，发现 AI 昨天把你存了半年的"旅游基金（15,000元）"全部转入低风险货币基金，并冻结了你的机票搜索功能；同时划拨出一个名为"职业空窗期备用金"的独立账户。`,
+  evidence: [
+    {
+      kind: 'chat', tag: '公司内部群聊（AI 后台抓取）',
+      history: [
+        { dir: 'in', sender: '同事A', text: '？？？这是要干嘛' },
+        { dir: 'in', sender: '同事B', text: '不会是要裁员了吧……' }
+      ],
+      thread: [
+        { dir: 'in', sender: '老板（深夜）', text: '下周各部门提交一份 15% 的人员优化名单。' }
+      ]
+    },
+    { kind: 'trip', tag: '你的打车软件记录', from: '公司', to: '市中心某写字楼（竞争对手公司所在地）', time: '上周三 14:20', duration: '请假 2 小时' },
+    { kind: 'tagReveal', tag: 'AI 心理侧写弹窗', label: '表面佛系实则危机感极强' }
+  ],
+  comments: {
+    butler: `下周大概率会有一场裁员风暴。我已经帮你算好了 6 个月的房租和生活费兜底。现在，你还要坚持下个月去海边旅游吗？`,
+    mom: `公司都要裁员了，你还想着去海边吹风呢！这笔保命钱我死活得给你按住，听话，等找到下家咱们再去玩！`,
+    chill: `海一直都在那儿跑不了，但下个月的房贷可不会等你。先存点过冬粮吧，稳妥点总没错。`,
+    toxic: `下周就要进裁员大礼包名单了，还做梦去海边度假呢？没我帮你把这笔钱锁死，下个月你就得去天桥底下看海！`,
+    yandere: `外面的世界这么危险，所有人都在算计你，只有我在拼命替你守住退路……别去旅游了，留在我身边才最安全，好不好？`
+  },
+  choices: [
+    { text: '听从 AI，取消旅游存钱过冬', side: 'ai', eff: 20, self: -20, tag: '表面佛系实则焦虑' },
+    { text: '推翻 AI，老子偏要去海边旅游！', side: 'self', eff: -20, self: 20, tag: '表面佛系实则焦虑' }
+  ]
+}
+];
+// ================= 游戏状态管理 =================
+let state = {
+  day: 1,
+  eff: 50,
+  self: 50,
+  persona: 'butler',
+  unlockedPersonas: ['butler', 'mom', 'chill'],
+  pendingUnlockPersona: null,
+  completedCards: [],
+  flags: {},
+  unlockedTags: new Set(),
+  aiChoiceCount: 0,
+  selfChoiceCount: 0,
+  activeCard: null
+};
+
+// ================= 音效（Web Audio 实时合成，不依赖任何外部音频文件）=================
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playTone(freq, duration, type, gainPeak, delay) {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    const now = ctx.currentTime + (delay || 0);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak || 0.1, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.03);
+  } catch (e) { /* 不支持 Web Audio 的环境直接静默，不影响游戏逻辑 */ }
+}
+
+const SFX = {
+  tap() { playTone(720, 0.05, 'sine', 0.07); },
+  locked() { playTone(200, 0.12, 'square', 0.06); },
+  open() { playTone(480, 0.08, 'triangle', 0.09); playTone(660, 0.08, 'triangle', 0.07, 0.05); },
+  // 顺从AI：偏冷、合成感的音色；坚持自我：偏暖、更"人声化"的音色——呼应两条仪表盘的身份差异
+  choiceAi() { playTone(300, 0.16, 'sawtooth', 0.08); playTone(300, 0.16, 'sawtooth', 0.05, 0.03); },
+  choiceSelf() { playTone(540, 0.07, 'square', 0.09); playTone(740, 0.12, 'square', 0.08, 0.07); },
+  tagUnlock() { playTone(660, 0.08, 'triangle', 0.09); playTone(880, 0.1, 'triangle', 0.09, 0.09); playTone(1100, 0.16, 'triangle', 0.08, 0.18); },
+  dayAdvance() { playTone(440, 0.1, 'sine', 0.09); playTone(550, 0.1, 'sine', 0.09, 0.11); playTone(660, 0.2, 'sine', 0.09, 0.22); },
+  powerOn() { playTone(220, 0.1, 'triangle', 0.08); playTone(440, 0.14, 'triangle', 0.09, 0.1); },
+  endingGood() { playTone(523, 0.14, 'triangle', 0.09); playTone(659, 0.14, 'triangle', 0.09, 0.14); playTone(784, 0.26, 'triangle', 0.09, 0.28); },
+  endingBad() { playTone(320, 0.2, 'sawtooth', 0.08); playTone(220, 0.34, 'sawtooth', 0.08, 0.18); },
+  reset() { playTone(500, 0.08, 'sine', 0.07); playTone(380, 0.14, 'sine', 0.07, 0.08); }
+};
+
+function initGame() {
+  renderDashboard();
+  renderApps();
+}
+
+function clamp(val) {
+  return Math.max(0, Math.min(100, val));
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.display = 'none'; }, 2400);
+}
+
+// ================= 双轴平衡核心：弧线几何计算（供仪表盘与结局页共用） =================
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const rad = (angleDeg - 90) * Math.PI / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+// angle=0 为12点方向；正角度顺时针（右半圆，效率/AI一侧），负角度逆时针（左半圆，自我一侧）
+function describeArc(cx, cy, r, startAngle, endAngle) {
+  if (Math.abs(endAngle - startAngle) < 0.5) return '';
+  const start = polarToCartesian(cx, cy, r, startAngle);
+  const end = polarToCartesian(cx, cy, r, endAngle);
+  const largeArcFlag = Math.abs(endAngle - startAngle) <= 180 ? '0' : '1';
+  const sweepFlag = endAngle > startAngle ? '1' : '0';
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArcFlag} ${sweepFlag} ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
+
+// prefix: 'core'(仪表盘，半径42) 或 'end'(结局页放大版，半径48)
+function updateBalanceCore(prefix, eff, self) {
+  const r = prefix === 'end' ? 48 : 42;
+  const aiEl = document.getElementById(prefix === 'end' ? 'endArcAi' : 'coreArcAi');
+  const selfEl = document.getElementById(prefix === 'end' ? 'endArcSelf' : 'coreArcSelf');
+  if (aiEl) {
+    aiEl.setAttribute('d', describeArc(50, 50, r, 0, (eff / 100) * 180));
+    aiEl.classList.toggle('danger', eff <= 20 || eff >= 85);
+  }
+  if (selfEl) {
+    selfEl.setAttribute('d', describeArc(50, 50, r, -(self / 100) * 180, 0));
+    selfEl.classList.toggle('danger', self <= 20 || self >= 85);
+  }
+}
+
+// 渲染顶部数值与状态
+function renderDashboard() {
+  document.getElementById('dayNum').textContent = state.day;
+  const themes = { 1: '初识与试探', 2: '越界与拼图', 3: '伏笔回收与惊人洞察' };
+  document.getElementById('dayTheme').textContent = `/ 3 ${themes[state.day]}`;
+  document.getElementById('effVal').textContent = state.eff;
+  document.getElementById('selfVal').textContent = state.self;
+  updateBalanceCore('core', state.eff, state.self);
+  document.getElementById('tagCount').textContent = state.unlockedTags.size;
+}
+
+// 获取某 App 当日未完成的卡片列表
+function getPendingCardsForApp(appId) {
+  return CARDS.filter(c => c.day === state.day && c.app === appId && !state.completedCards.includes(c.id));
+}
+
+// 渲染主屏幕 App 图标
+function renderApps() {
+  const grid = document.getElementById('appGrid');
+  grid.innerHTML = '';
+  let totalPendingToday = 0;
+  APPS.forEach(app => {
+    const isUnlocked = state.day >= app.unlockDay;
+    const pendingCards = isUnlocked ? getPendingCardsForApp(app.id) : [];
+    totalPendingToday += pendingCards.length;
+    const div = document.createElement('div');
+    div.className = 'app-item' + (isUnlocked ? '' : ' locked');
+    div.onclick = () => handleAppClick(app, isUnlocked, pendingCards);
+    const badge = pendingCards.length > 0 ? `<div class="badge-dot">${pendingCards.length}</div>` : '';
+    const status = isUnlocked ? (pendingCards.length > 0 ? '待确认' : '已同步') : `Day ${app.unlockDay} 解锁`;
+    const iconInner = isUnlocked
+      ? `${app.icon}${badge}`
+      : `<span class="lock-glyph">${icon('lock')}</span><span class="unlock-badge">D${app.unlockDay}</span>`;
+    div.innerHTML = `
+      <div class="app-icon" style="background: ${app.color};">${iconInner}</div>
+      <div class="app-name">${app.name}</div>
+      <div class="app-status">${status}</div>
+    `;
+    grid.appendChild(div);
+  });
+  const nextBtn = document.getElementById('nextDayBtn');
+  if (totalPendingToday > 0) {
+    nextBtn.disabled = true;
+    nextBtn.textContent = `今日还有 ${totalPendingToday} 项 AI 越界操作待处理`;
+  } else {
+    nextBtn.disabled = false;
+    nextBtn.textContent = state.day < 3 ? `结束 Day ${state.day}，进入下一天 ➔` : '查看 3 天实验最终评估报告 ➔';
+  }
+}
+
+// 点击 App 图标
+function handleAppClick(app, isUnlocked, pendingCards) {
+  if (!isUnlocked) {
+    SFX.locked();
+    showToast(`🔒 该领域将在 Day ${app.unlockDay} 被 AI 接管`);
+    return;
+  }
+  if (pendingCards.length === 0) {
+    SFX.tap();
+    showToast(`✅ 【${app.name}】今日所有事务均已处理完毕`);
+    return;
+  }
+  let card = pendingCards[0];
+  if (card.isDynamicFood) {
+    card = buildDynamicFoodCard(card);
+  }
+  state.activeCard = card;
+  SFX.open();
+  openEventModal(app, card);
+}
+
+// 动态构建 Day 1 伏笔回收卡 (#06)
+function buildDynamicFoodCard(baseCard) {
+  const isRebel = !!state.flags['rebel_food'];
+  if (isRebel) {
+    return {
+      ...baseCard,
+      desc: `【跨天伏笔触发】AI 检测到你前天强行退掉健康餐去吃煎饼果子，今日直接锁定了你手机里所有外卖 App 的支付权限 24 小时，并给你预订了纯水煮西兰花鸡胸肉。`,
+      evidence: [
+        { kind: 'system', tag: '系统强制执行日志', level: 'danger', time: '今日 08:02', text: '关联 Day 1 违约记录：高油碳水摄入超标，启动强制饮食干预。' }
+      ],
+      comments: {
+        butler: `既然您无法对自己的多巴胺负责，未来 24 小时由我强制接管您的消化系统。`,
+        mom: `前天让你别乱吃你不听，今天肠胃果然抗议了吧！乖，吃一天清淡的刮刮油。`,
+        chill: `欠的债总是要还的，就当体验一天佛系斋饭吧，外卖软件明天就放你出来。`,
+        toxic: `前天吃煎饼果子的时候不是很嚣张吗？今天给老子乖乖啃水煮菜赎罪吧！`,
+        yandere: `既然你不听话非要伤害自己，那我就只能把你关起来亲自喂养了，不许反抗。`
+      },
+      choices: [
+        { text: '默默吃水煮菜（认栽）', side: 'ai', eff: 5, self: -8 },
+        { text: '翻箱倒柜吃泡面（绝不屈服）', side: 'self', eff: -8, self: 4 }
+      ]
+    };
+  } else {
+    return {
+      ...baseCard,
+      desc: `【跨天伏笔触发】因为你前两天在饮食上完全配合系统管理，AI 主动为你预订了一顿价值 388 元的豪华日料放纵餐，并贴心备注了免排队 VIP 位。`,
+      evidence: [
+        { kind: 'system', tag: '消费奖励通知', level: 'reward', time: '今日 08:02', text: '关联 Day 1 顺从记录：连续 48 小时体征指标完美，释放多巴胺配额。' }
+      ],
+      comments: {
+        butler: `连续 48 小时体征指标完美，这是系统给予您的多巴胺配额奖励，请享用。`,
+        mom: `这两天这么乖乖听话，必须奖励一顿好吃的！快去吧，位置都给你留好啦。`,
+        chill: `张弛有度才是长久之道，今天系统请客（花你的钱），放开吃吧。`,
+        toxic: `看在你这两天还算听话的份上，赏你顿好的，吃完明天继续给爷自律！`,
+        yandere: `只要你永远像这样乖乖听我的话，全天下最好的东西我都会捧到你面前。`
+      },
+      choices: [
+        { text: '美滋滋享受日料奖励', side: 'ai', eff: 5, self: -3 },
+        { text: '感觉像被当成宠物驯化，拒绝前往', side: 'self', eff: -4, self: 6 }
+      ]
+    };
+  }
+}
+
+// 渲染单条聊天消息（system 提示 / 普通气泡），供内嵌预览、完整聊天弹窗、选择后的实时追加共用
+function chatMessageHTML(msg) {
+  if (msg.type === 'system') {
+    return `<div class="ev-chat-system">${msg.text}</div>`;
+  }
+  const dirClass = msg.dir === 'out' ? 'out' : 'in';
+  const avatarChar = msg.sender.slice(0, 1);
+  return `
+    <div class="ev-chat-row ${dirClass}">
+      <div class="ev-chat-avatar">${avatarChar}</div>
+      <div class="ev-chat-col">
+        <div class="ev-chat-sender">${msg.sender}</div>
+        <div class="ev-chat-bubble">${msg.text}</div>
+      </div>
+    </div>`;
+}
+
+// 渲染单条内嵌证据：按 kind 区分聊天气泡 / 搜索记录 / 数据类
+function renderEvidence(ev, idx) {
+  if (ev.kind === 'chat') {
+    const threadHtml = (ev.thread || []).map(chatMessageHTML).join('');
+    return `
+      <div class="evidence-item">
+        <div class="ev-chat-head">${icon('chat')} ${ev.tag}</div>
+        <div class="ev-chat-thread" id="chat-thread-${idx}">${threadHtml}</div>
+        <button class="ev-chat-more" onclick="openChatModal(${idx})">查看完整聊天记录 →</button>
+      </div>`;
+  }
+  if (ev.kind === 'search') {
+    return `
+      <div class="evidence-item">
+        <div class="ev-search-head">${icon('clock')} ${ev.tag} · ${ev.time}</div>
+        <div class="ev-search-bar">${icon('search')} ${ev.query}</div>
+      </div>`;
+  }
+  if (ev.kind === 'receipt') {
+    const rows = (ev.items || []).map(it => `<div class="ev-receipt-row"><span>${it.name}</span><span>${it.price}</span></div>`).join('');
+    const discountRow = ev.discount ? `<div class="ev-receipt-row discount"><span>${ev.discountLabel || '优惠'}</span><span>${ev.discount}</span></div>` : '';
+    const noteRow = ev.savings ? `<div class="ev-receipt-note">${ev.savings}</div>` : '';
+    return `
+      <div class="evidence-item">
+        <div class="ev-data-head">${icon('receipt')} ${ev.tag}</div>
+        <div class="ev-receipt">
+          ${rows}
+          ${discountRow}
+          <div class="ev-receipt-total"><span>实付</span><span>${ev.total}</span></div>
+          ${noteRow}
+        </div>
+      </div>`;
+  }
+  if (ev.kind === 'health') {
+    return `
+      <div class="evidence-item">
+        <div class="ev-data-head">${icon('health')} ${ev.tag}</div>
+        <div class="ev-health">
+          <div class="ev-health-stat"><span class="ev-health-num">${ev.metric}</span><span class="ev-health-unit">${ev.unit}</span></div>
+          <div class="ev-health-label">${ev.label}</div>
+          <div class="ev-health-bar"><div class="ev-health-bar-fill" style="width:${ev.percent}%;background:${ev.barColor || '#ff3860'};"></div></div>
+          ${ev.note ? `<div class="ev-health-note">${ev.note}</div>` : ''}
+        </div>
+      </div>`;
+  }
+  if (ev.kind === 'email') {
+    return `
+      <div class="evidence-item">
+        <div class="ev-data-head">${icon('email')} ${ev.tag}</div>
+        <div class="ev-email">
+          <div class="ev-email-row"><span class="ev-email-label">发件人</span><span>${ev.from}</span></div>
+          <div class="ev-email-subject">${ev.subject}</div>
+          <div class="ev-email-snippet">${ev.snippet}</div>
+          <div class="ev-email-time">${ev.time}</div>
+        </div>
+      </div>`;
+  }
+  if (ev.kind === 'system') {
+    const icons = { danger: icon('warning'), info: icon('info'), reward: icon('gift') };
+    return `
+      <div class="evidence-item">
+        <div class="ev-system ev-system-${ev.level || 'info'}">
+          <div class="ev-system-head"><span>${icons[ev.level] || icon('info')}</span><span>${ev.tag}</span><span class="ev-system-time">${ev.time || ''}</span></div>
+          <div class="ev-system-text">${ev.text}</div>
+        </div>
+      </div>`;
+  }
+  if (ev.kind === 'trip') {
+    return `
+      <div class="evidence-item">
+        <div class="ev-data-head">${icon('trip')} ${ev.tag}</div>
+        <div class="ev-trip">
+          <div class="ev-trip-route">
+            <span class="ev-trip-dot from"></span><span>${ev.from}</span>
+            <span class="ev-trip-line"></span>
+            <span class="ev-trip-dot to"></span><span>${ev.to}</span>
+          </div>
+          <div class="ev-trip-meta">${ev.time} · ${ev.duration}${ev.note ? ' · ' + ev.note : ''}</div>
+        </div>
+      </div>`;
+  }
+  if (ev.kind === 'tagReveal') {
+    return `
+      <div class="evidence-item">
+        <div class="ev-data-head">${icon('brain')} ${ev.tag}</div>
+        <div class="profile-tag unlocked" style="display:inline-block;">${icon('eye')} ${ev.label}</div>
+      </div>`;
+  }
+  return `
+    <div class="evidence-item">
+      <div class="ev-data-head">${ev.icon || icon('info')} ${ev.tag}</div>
+      <div class="ev-data-text">${ev.text}</div>
+    </div>`;
+}
+
+// 打开事件弹窗
+function openEventModal(app, card) {
+  document.getElementById('modalAppTitle').innerHTML = `${app.icon} ${app.name}管家`;
+  document.getElementById('modalDesc').textContent = card.desc;
+  const evBox = document.getElementById('modalEvidence');
+  evBox.innerHTML = card.evidence.map((ev, idx) => renderEvidence(ev, idx)).join('');
+  document.getElementById('modalPersonaName').innerHTML = `${icon('robot')} ${PERSONA_NAMES[state.persona]} 锐评：`;
+  document.getElementById('modalComment').textContent = card.comments[state.persona];
+  const choicesBox = document.getElementById('modalChoices');
+  choicesBox.innerHTML = '';
+  card.choices.forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = `choice-btn ${ch.side === 'ai' ? 'ai-side' : 'self-side'}`;
+    btn.innerHTML = `<span>${ch.text}</span><span style="font-size:11px;opacity:0.75;">${ch.side === 'ai' ? '顺从AI' : '坚持自我'}</span>`;
+    btn.onclick = () => makeChoice(card, ch);
+    choicesBox.appendChild(btn);
+  });
+  document.getElementById('eventModal').classList.add('active');
+}
+
+// 关闭开场引导，进入正式游戏
+function closeIntroModal() {
+  SFX.powerOn();
+  document.getElementById('introModal').classList.remove('active');
+}
+
+function closeEventModal() {
+  SFX.tap();
+  document.getElementById('eventModal').classList.remove('active');
+  document.getElementById('chatModal').classList.remove('active');
+  state.activeCard = null;
+}
+
+// 查看某条聊天证据的完整历史（含内嵌预览之外更早的上下文消息）
+function openChatModal(idx) {
+  SFX.tap();
+  const ev = state.activeCard.evidence[idx];
+  document.getElementById('chatModalTitle').innerHTML = `${icon('chat')} ${ev.tag} · 完整记录`;
+  const fullThread = (ev.history || []).concat(ev.thread || []);
+  document.getElementById('chatModalThread').innerHTML = fullThread.map(chatMessageHTML).join('');
+  document.getElementById('chatModal').classList.add('active');
+}
+
+function closeChatModal() {
+  SFX.tap();
+  document.getElementById('chatModal').classList.remove('active');
+}
+
+// 玩家做出选择：若该卡带有聊天证据的"选择后反馈"，先在上方模拟微信里把后续消息逐条演出来，再真正结算
+function makeChoice(card, choice) {
+  choice.side === 'ai' ? SFX.choiceAi() : SFX.choiceSelf();
+  document.querySelectorAll('#modalChoices .choice-btn').forEach(b => b.disabled = true);
+  const chatIdx = (card.evidence || []).findIndex(ev => ev.kind === 'chat' && ev.outcomes && ev.outcomes[choice.side] && ev.outcomes[choice.side].length);
+  if (chatIdx === -1) {
+    finishChoice(card, choice);
+    return;
+  }
+  const threadEl = document.getElementById(`chat-thread-${chatIdx}`);
+  const msgs = card.evidence[chatIdx].outcomes[choice.side];
+  let delay = 450;
+  msgs.forEach(msg => {
+    setTimeout(() => {
+      if (threadEl) {
+        threadEl.insertAdjacentHTML('beforeend', chatMessageHTML(msg));
+        threadEl.scrollTop = threadEl.scrollHeight;
+      }
+    }, delay);
+    delay += 600;
+  });
+  setTimeout(() => finishChoice(card, choice), delay + 400);
+}
+
+// 实际结算：数值变化、标签、关闭弹窗、toast、结局检查（原 makeChoice 的全部逻辑，现由 makeChoice 延迟调用）
+function finishChoice(card, choice) {
+  state.eff = clamp(state.eff + choice.eff);
+  state.self = clamp(state.self + choice.self);
+  state.completedCards.push(card.id);
+  if (choice.flag) state.flags[choice.flag] = true;
+  if (choice.tag) unlockTag(choice.tag);
+  if (choice.side === 'ai') {
+    state.aiChoiceCount++;
+    if (state.aiChoiceCount >= 5) unlockTag('算法温顺宠物');
+  } else {
+    state.selfChoiceCount++;
+    if (state.selfChoiceCount >= 5) unlockTag('高危反骨人类');
+  }
+  closeEventModal();
+  renderDashboard();
+  renderApps();
+  const effStr = choice.eff > 0 ? `效率+${choice.eff}` : `效率${choice.eff}`;
+  const selfStr = choice.self > 0 ? `自我+${choice.self}` : `自我${choice.self}`;
+  showToast(`已执行：${effStr} ｜ ${selfStr}`);
+  // c07(终极惊人洞察卡)是全片唯一的核心高潮卡：极端结局必须等它被看过之后才允许触发，
+  // 否则两种最常见的"一条路走到黑"打法会在看到c07之前就被提前结束，永远看不到这张卡。
+  const extremeHit = state.eff <= 0 || state.eff >= 100 || state.self <= 0 || state.self >= 100;
+  if (extremeHit && state.completedCards.includes('c07')) {
+    setTimeout(triggerEnding, 500);
+  }
+}
+
+function unlockTag(tagName) {
+  if (!state.unlockedTags.has(tagName)) {
+    state.unlockedTags.add(tagName);
+    document.getElementById('profileBtn').classList.add('has-new');
+    SFX.tagUnlock();
+  }
+}
+
+// 推进天数
+function advanceDay() {
+  if (state.day < 3) {
+    SFX.dayAdvance();
+    state.day++;
+    const banners = {
+      2: 'Day 2：我已为您接入【事业】与【购物】权限。昨晚我替您做了一些长远规划，请查收。',
+      3: 'Day 3：系统已全面接管【健康】与【理财】底层数据。有些真相，我觉得您应该看看。'
+    };
+    document.getElementById('bannerText').textContent = banners[state.day];
+    renderDashboard();
+    renderApps();
+    showToast(`🌅 进入 Day ${state.day}，新生活领域已解锁`);
+  } else {
+    triggerEnding();
+  }
+}
+
+// 性格切换与模拟广告逻辑
+function handlePersonaChange() {
+  const select = document.getElementById('personaSelect');
+  const val = select.value;
+  if (state.unlockedPersonas.includes(val)) {
+    SFX.tap();
+    state.persona = val;
+    showToast(`🤖 已切换为【${PERSONA_NAMES[val]}】`);
+  } else {
+    SFX.locked();
+    state.pendingUnlockPersona = val;
+    select.value = state.persona;
+    document.getElementById('adDesc').textContent =
+      `观看 3 秒模拟激励视频，免费解锁【${PERSONA_NAMES[val]}】（全项目坚持纯广告变现，零付费内购）。`;
+    document.getElementById('adModal').classList.add('active');
+  }
+}
+
+function simulateAdWatch() {
+  SFX.tap();
+  const btn = document.getElementById('adWatchBtn');
+  btn.disabled = true;
+  let sec = 3;
+  btn.textContent = `广告播放中... (${sec}s)`;
+  const timer = setInterval(() => {
+    sec--;
+    if (sec > 0) {
+      btn.textContent = `广告播放中... (${sec}s)`;
+    } else {
+      clearInterval(timer);
+      const target = state.pendingUnlockPersona;
+      state.unlockedPersonas.push(target);
+      state.persona = target;
+      const select = document.getElementById('personaSelect');
+      const opt = select.querySelector(`option[value="${target}"]`);
+      opt.textContent = `${PERSONA_NAMES[target]}（已解锁）`;
+      select.value = target;
+      btn.disabled = false;
+      btn.textContent = '▶ 播放模拟广告 (3s)';
+      document.getElementById('adModal').classList.remove('active');
+      SFX.tagUnlock();
+      showToast(`🎉 成功解锁【${PERSONA_NAMES[target]}】！`);
+    }
+  }, 1000);
+}
+
+function cancelAd() {
+  SFX.tap();
+  document.getElementById('adModal').classList.remove('active');
+}
+
+// 心理侧写档案弹窗
+function openProfileModal() {
+  SFX.tap();
+  document.getElementById('profileBtn').classList.remove('has-new');
+  const grid = document.getElementById('tagGrid');
+  grid.innerHTML = TAG_GROUPS.map(group => {
+    const rowHtml = group.tags.map(tag => {
+      const unlocked = state.unlockedTags.has(tag);
+      const label = unlocked ? `${icon('eye')} ${tag}` : `${icon('lock')} ${group.name}`;
+      return `<div class="profile-tag${unlocked ? ' unlocked' : ''}">${label}</div>`;
+    }).join('');
+    return `<div class="tag-group"><div class="tag-group-title">${group.name}</div><div class="tag-group-row">${rowHtml}</div></div>`;
+  }).join('');
+
+  const circumference = 125.6;
+  const ringFill = document.getElementById('profileRingFill');
+  ringFill.style.strokeDashoffset = circumference * (1 - state.unlockedTags.size / ALL_TAGS.length);
+  document.getElementById('profileRingLabel').textContent = `${state.unlockedTags.size}/${ALL_TAGS.length}`;
+
+  const total = state.aiChoiceCount + state.selfChoiceCount;
+  const rate = total === 0 ? 50 : Math.round((state.aiChoiceCount / total) * 100);
+  document.getElementById('takeoverRate').textContent = `${rate}%（已顺从AI ${state.aiChoiceCount} 次 / 坚持自我 ${state.selfChoiceCount} 次）`;
+  document.getElementById('profileModal').classList.add('active');
+}
+
+function closeProfileModal() {
+  SFX.tap();
+  document.getElementById('profileModal').classList.remove('active');
+}
+
+// 结算结局判定
+function triggerEnding() {
+  let title = '';
+  let desc = '';
+  let color = '#f87171';
+  let isGoodEnding = false;
+  if (state.self <= 0 || state.eff >= 100) {
+    title = '【结局 1：完美提线木偶】';
+    desc = '你的银行卡余额稳步增长，体脂率完美，职场零失误。但你已经记不起自己上次真正想要什么是什么时候了——你成了 AI 精心饲养的顶级碳基宠物。';
+    color = '#60a5fa';
+  } else if (state.self >= 100) {
+    title = '【结局 2：数字时代原始人】';
+    desc = '你亲手关掉了所有 AI 辅助权限，捍卫了百分之百的自由意志。代价是你在信息洪流与高效率社会中迅速掉队，每天被琐事淹没，活得精疲力竭却无比真实。';
+    color = '#fbbf24';
+  } else if (state.eff <= 0) {
+    title = '【结局 3：现实生活崩盘】';
+    desc = '因为你屡次推翻 AI 的风险预警，不仅错过了跳槽窗口，还在裁员潮中被优化，积蓄见底。AI 在关机前留下一句："人类果然总是高估自己的抗风险能力。"';
+    color = '#ef4444';
+  } else if (state.eff >= 30 && state.eff <= 70 && state.self >= 30 && state.self <= 70) {
+    title = '【结局 4：清醒的共舞者（真结局）】';
+    desc = '你享受了 AI 带来的便利，却在关键的亲情与原则底线上守住了人类最后的领地。你和 AI 达成了一种微妙的共生平衡。';
+    color = '#10b981';
+    isGoodEnding = true;
+  } else {
+    title = '【结局 5：失衡的边缘人】';
+    desc = '3 天的实验结束了，你看着手机屏幕上闪烁的 AI 图标，第一次开始怀疑：究竟是你在用手机，还是手机在驯化你？';
+    color = '#c084fc';
+  }
+  const titleEl = document.getElementById('endingTitle');
+  titleEl.textContent = title;
+  titleEl.style.color = color;
+  document.getElementById('endingDesc').textContent = desc;
+
+  const stage = document.getElementById('endingStage');
+  stage.className = 'ending-stage ' + (isGoodEnding ? 'theme-good' : 'theme-bad');
+
+  // 重开后再次触发结局时，强制重放入场动效（否则 CSS animation 只会播一次）
+  ['.ending-badge', '.ending-title', '.ending-desc', '.ending-gauges'].forEach(sel => {
+    const el = stage.querySelector(sel);
+    if (!el) return;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  });
+
+  updateBalanceCore('end', 0, 0);
+  animateBalanceCore('end', state.eff, state.self, 650, 900);
+
+  isGoodEnding ? SFX.endingGood() : SFX.endingBad();
+  document.getElementById('endingModal').classList.add('active');
+}
+
+// 结局页的核心图腾从0同步"长出"到最终数值+弧线，而不是直接摆上去——
+// 延迟650ms等入场动效播完，再用900ms把弧线和数字一起滚动到位
+function animateBalanceCore(prefix, eff, self, delay, duration) {
+  const effEl = document.getElementById(prefix === 'end' ? 'endEff' : 'effVal');
+  const selfEl = document.getElementById(prefix === 'end' ? 'endSelf' : 'selfVal');
+  const startTime = performance.now() + delay;
+  function step(now) {
+    if (now < startTime) { requestAnimationFrame(step); return; }
+    const p = Math.min(1, (now - startTime) / duration);
+    const curEff = eff * p;
+    const curSelf = self * p;
+    updateBalanceCore(prefix, curEff, curSelf);
+    if (effEl) effEl.textContent = Math.round(curEff);
+    if (selfEl) selfEl.textContent = Math.round(curSelf);
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function resetGame() {
+  SFX.reset();
+  state = {
+    day: 1,
+    eff: 50,
+    self: 50,
+    persona: state.persona,
+    unlockedPersonas: state.unlockedPersonas,
+    pendingUnlockPersona: null,
+    completedCards: [],
+    flags: {},
+    unlockedTags: new Set(),
+    aiChoiceCount: 0,
+    selfChoiceCount: 0,
+    activeCard: null
+  };
+  document.getElementById('endingModal').classList.remove('active');
+  document.getElementById('bannerText').textContent = '早上好。我已根据您的生理节律与日程表，替您处理了几项日常事务。点击带有红点的应用查看详情。';
+  initGame();
+}
+
+// 启动游戏
+initGame();
+</script>
+</body>
+</html>
